@@ -1,4 +1,4 @@
 @echo off
-cd /d "%~dp0"
+cd /d "%~dp0.."
 python -m pip install -r requirements.txt
-pause
+if errorlevel 1 pause

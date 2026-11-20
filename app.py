@@ -1,4 +1,9 @@
 """BK166X NMEA serial monitor. Run: python app.py"""
+import sys
+from pathlib import Path
+SRC = Path(__file__).resolve().parent / 'src'
+if str(SRC) not in sys.path:
+    sys.path.insert(0, str(SRC))
 import json
 import struct
 from ubx import frame, decode
@@ -6,7 +11,6 @@ from datetime import datetime, timezone, timedelta
 import math
 import re
 from collections import deque
-from pathlib import Path
 import queue
 import time
 import threading

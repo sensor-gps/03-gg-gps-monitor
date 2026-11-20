@@ -14,7 +14,7 @@ from ubx import frame
 from ubx_trace import explain, valset
 
 SOURCE=Path(__file__).resolve().parent.parent/'01-drvf-init-流程'/'gps_configuration_python_handoff.md'
-COMMAND_SOURCE=Path(__file__).resolve().with_name('flight_commands.json')
+COMMAND_SOURCE=Path(__file__).resolve().parent/'config'/'flight_commands.json'
 PERFORMANCE={0x40a40001:0x0b71b000,0x40a40003:0x0b71b000,0x40a40005:0x0b71b000,0x40a4000a:0x05b8d800}
 
 

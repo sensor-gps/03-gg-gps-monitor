@@ -75,3 +75,10 @@ python -m unittest -v
 “飞控配置”页的一键流程包含显式的“全部配置双写 BBK + RAM（推荐）”步骤：先通过 UBX CFG-VALSET 写入接收机 RAM，再通过 BBK 输出配置帧和 BBK Flash 保存帧提交持久化，最后逐项 CFG-VALGET 回读 RAM 并比较目标值。任一步 ACK、CRC 或回读不匹配都会标记失败并停止后续核心步骤。
 
 启动日志转换：双击 `启动日志转换.bat`，或运行 `python log_converter.py`。主程序运行 `python app.py`。
+# Project layout
+
+- `app.py` — main GUI entry point, kept in the project root for `启动上位机.bat`.
+- `src/` — runtime modules and bundled command configuration.
+- `tests/` — automated tests.
+- `docs/` — user and protocol documentation.
+- `scripts/` — log converter and dependency installation batch files.
