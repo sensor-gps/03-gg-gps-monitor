@@ -31,7 +31,8 @@ def explain(raw,direction):
            f'偏移 4–5 | {raw[4:6].hex(" ")} | 载荷长度 {len(p)} 字节，U2 小端',
            f'偏移 6 起 | {p.hex(" ")} | 完整载荷']
     if c==6 and m in (0x8a,0x8b) and len(p)>=4:
-        lines += [f'载荷 +0 | version={p[0]}',f'载荷 +1 | layer={p[1]}；'+('写入层位掩码：1=RAM' if m==0x8a else '读取层编号：0=RAM，不是位掩码'),f'载荷 +2..3 | {p[2:4].hex(" ")} | '+('保留字段' if m==0x8a else 'position='+str(int.from_bytes(p[2:4],'little')))]
+        layer_text = ('写入层位掩码：1=RAM，2=BBR，4=Flash' if m==0x8a else '读取层编号：0=RAM，1=BBR，2=Flash，不是位掩码')
+        lines += [f'载荷 +0 | version={p[0]}',f'载荷 +1 | layer={p[1]}；'+layer_text,f'载荷 +2..3 | {p[2:4].hex(" ")} | '+('保留字段' if m==0x8a else 'position='+str(int.from_bytes(p[2:4],'little')))]
         if m==0x8b and direction=='TX':
             for i in range(4,len(p),4):
                 k=int.from_bytes(p[i:i+4],'little');lines.append(f'载荷 +{i}..{i+3} | {p[i:i+4].hex(" ")} | key=0x{k:08X} '+KEYS.get(k,('其他配置键',0))[0])

@@ -129,7 +129,9 @@ class FlightConfig(ttk.Frame):
         # The final step makes the storage contract explicit: every selected
         # setting is written to receiver RAM, then the BBK save command commits
         # the same configuration to non-volatile storage.
-        self.default_order=list(range(12))+[26]
+        # Keep the original twelve-step default selection shown in the UBX
+        # settings page. Each CFG-VALSET step is converted to BBR at dispatch.
+        self.default_order=list(range(12))
         self.selected={i:tk.BooleanVar(value=i!=7) for i in self.default_order}
         self.step_results={}
         for number,i in enumerate(self.default_order,1):
@@ -212,7 +214,7 @@ class FlightConfig(ttk.Frame):
         for i in ([n for n in self.default_order if self.selected[n].get()] if index is None else [index]):
             actions=self.actions(i)
             # Clicking a single optional step is an explicit request to execute it.
-            if i==7:actions=[Action('cold_start',self.frames['cold_start'][0],response='none',delay=.1)]
+            if i==7:actions=[Action('cold_start',bbr_frame(self.frames['cold_start'][0]),response='none',delay=.1)]
             if index==12:actions=[Action('选择本地辅助数据',response='prepare',optional=True)]
             if index==5:actions=[Action('poll_performance_status',self.frames['poll_performance_status'][0],response='performance',optional=True)]
             if not actions:self.record(self.labels[i],'skipped','按选项跳过')
