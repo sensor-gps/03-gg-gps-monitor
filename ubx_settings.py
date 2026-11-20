@@ -49,9 +49,9 @@ class UBXSettings(ttk.Frame):
         if any(p.pending for p in systems.panels) or systems.bk_panel.pending:messagebox.showinfo('等待应答','请等待系统配置请求结束');return
         self.worker=worker;worker.flight_owner=True;self.capture=[];self.trace.delete('1.0','end')
         self.pending=dict(key=self.key(),value=value,phase='ack' if value is not None else 'read',sent=False,observed={},write_ack=False,read_ack=False)
-        self.result.set('等待发送和设备应答…');self.submit(valset(self.key(),value) if value is not None else self.read_frame())
+        self.result.set('等待发送和设备应答…');self.submit(valset(self.key(),value,2) if value is not None else self.read_frame())
 
-    def read_frame(self):return valget(list(dict.fromkeys([self.pending['key'],0x30210001,0x30210002])))
+    def read_frame(self):return valget(list(dict.fromkeys([self.pending['key'],0x30210001,0x30210002])),1)
 
     def submit(self,raw):
         self.serial-=1;self.token=self.serial;self.raw=raw;self.deadline=time.monotonic()+3;self.pending['sent']=False
@@ -110,7 +110,7 @@ class UBXSettings(ttk.Frame):
                 p['read_ack']=True
                 self.result.set(('配置写入已收到 ACK；' if p.get('write_ack') else '')+'查询已收到 ACK，等待包含 key/value 的实际配置响应…')
         elif (cls,mid)==(6,0x8b) and p['phase']=='read':
-            if len(body)<4 or body[1]!=0:return
+            if len(body)<4 or body[1] not in (0,1):return
             try:p['observed'].update(values(body))
             except ValueError as exc:self.end('配置解析失败：'+str(exc));return
             if p['key'] not in p['observed']:return

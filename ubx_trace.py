@@ -14,8 +14,14 @@ def values(payload):
         result[k]=int.from_bytes(payload[i:i+n],'little');i+=n
     return result
 
-def valset(key,value):return frame(6,0x8a,b'\x00\x01\x00\x00'+struct.pack('<I',key)+value.to_bytes(KEYS[key][1],'little'))
-def valget(keys):return frame(6,0x8b,b'\x00\x00\x00\x00'+b''.join(struct.pack('<I',k) for k in keys))
+def valset(key,value,layer_mask=1):
+    """CFG-VALSET layer mask: RAM=1, BBR=2, Flash=4."""
+    if layer_mask not in (1,2,3,4,5,6,7): raise ValueError('invalid CFG-VALSET layer mask')
+    return frame(6,0x8a,bytes((0,layer_mask,0,0))+struct.pack('<I',key)+value.to_bytes(KEYS[key][1],'little'))
+def valget(keys,layer=0):
+    """CFG-VALGET layer: RAM=0, BBR=1, Flash=2, default=7."""
+    if layer not in (0,1,2,7): raise ValueError('invalid CFG-VALGET layer')
+    return frame(6,0x8b,bytes((0,layer,0,0))+b''.join(struct.pack('<I',k) for k in keys))
 
 def explain(raw,direction):
     c,m=raw[2:4];p=raw[6:-2]

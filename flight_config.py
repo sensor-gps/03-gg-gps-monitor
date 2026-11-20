@@ -168,11 +168,11 @@ class FlightConfig(ttk.Frame):
             return [Action('请求模块端口 → 921600',raw,response='none',delay=.1),Action('电脑串口 → 921600',response='none',baud=921600,delay=.1),Action('921600 下重设端口并确认',raw,response='ascii_ack')]
         if index==22:return [Action('3.4.9 保存接收机配置到 Flash',bytes.fromhex('42 4B CC 17 26 04 00 00'),response='bk_ack')]
         if index==26:
-            ram=[(0x30210001,100),(0x20910007,1),(0x20910016,10)]
-            actions=[Action(f'RAM 写入 0x{k:08X} = {v}',valset(k,v),response='ack') for k,v in ram]
+            bbr=[(0x30210001,100),(0x20910007,1),(0x20910016,10)]
+            actions=[Action(f'BBR write 0x{k:08X} = {v}',valset(k,v,2),response='ack') for k,v in bbr]
             actions += [Action('BBK 写入 PVT + SAT 输出配置',bytes.fromhex('42 4B 14 1C 26 02 00 0C 55 55 00 01 00 00 00 0F 00 00 01 01'),response='bk_ack'),
                         Action('BBK 保存全部配置到 Flash',bytes.fromhex('42 4B CC 17 26 04 00 00'),response='bk_ack')]
-            actions += [Action(f'RAM 回读确认 0x{k:08X} = {v}',frame(6,0x8b,b'\0\0\0\0'+struct.pack('<I',k)),response=f'key:{k}:{v}',optional=False) for k,v in ram]
+            actions += [Action(f'BBR readback 0x{k:08X} = {v}',frame(6,0x8b,b'\0\1\0\0'+struct.pack('<I',k)),response=f'bbrkey:{k}:{v}',optional=False) for k,v in bbr]
             return actions
         if index==21:
             return [Action('BK Output POLARIS Message：PVT + SAT（bitmask 0x101）',bytes.fromhex('42 4B 14 1C 26 02 00 0C 55 55 00 01 00 00 00 0F 00 00 01 01'),response='bk_ack')]
@@ -343,7 +343,7 @@ class FlightConfig(ttk.Frame):
         a=self.current;c,m=raw[2:4];p=raw[6:-2]
         matched_ack=(c,m) in ((5,0),(5,1)) and len(p)==2 and a.raw and p==a.raw[2:4]
         expected={'performance':(6,0x8b),'navrate':(6,0x8b),'nav5read':(6,0x24),'uniqid':(0x27,3),'version':(10,4),'mga':(0x13,0x60)}.get(a.response)
-        if a.response.startswith('key:'):expected=(6,0x8b)
+        if (a.response.startswith('key:') or a.response.startswith('bbrkey:')):expected=(6,0x8b)
         if not matched_ack and (c,m)!=expected:return
         self.note(explain(raw,'RX'))
         if a.response=='fixed_wait':
@@ -354,10 +354,10 @@ class FlightConfig(ttk.Frame):
             else:
                 self.query_ack=True
                 self.note('查询收到匹配 ACK；继续等待实际数据响应 '+raw.hex(' '))
-        elif (c,m)==(6,0x8b) and a.response.startswith('key:'):
+        elif (c,m)==(6,0x8b) and (a.response.startswith('key:') or a.response.startswith('bbrkey:')):
             try:found=valget(p)
             except ValueError as exc:self.finish('error',str(exc));return
-            _,key,target=a.response.split(':');key=int(key);target=int(target)
+            prefix,key,target=a.response.split(':');key=int(key);target=int(target)
             if key in found:self.finish('readback' if found[key]==target else 'mismatch',f'实际值={found[key]}，目标={target}；'+('一致' if found[key]==target else '不一致'))
         elif (c,m)==(6,0x24) and a.response=='nav5read' and len(p)==36:
             target=self.frames['nav5'][0][6:-2]
