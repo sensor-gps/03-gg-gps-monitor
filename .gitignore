@@ -1,0 +1,4 @@
+﻿__pycache__/
+*.py[cod]
+csv_records/
+converted_sample/
