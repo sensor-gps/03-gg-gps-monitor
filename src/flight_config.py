@@ -94,6 +94,19 @@ def bbr_frame(raw):
         return frame(6, 0x8a, bytes(payload))
     return raw
 
+def layered_actions(label, raw, **kwargs):
+    """For every UBX setting, write BBR first and RAM second."""
+    if len(raw) >= 10 and raw[2:4] == b'\x06\x8a':
+        response=kwargs.pop('response','ack')
+        class LayeredActions(list):
+            @property
+            def response(self): return self[0].response
+            @property
+            def raw(self): return self[0].raw
+        return LayeredActions([Action(label + '（BBR）', bbr_frame(raw), response=response, **kwargs),
+                               Action(label + '（RAM）', raw, response='ack', **kwargs)])
+    return [Action(label, raw, **kwargs)]
+
 
 class FlightConfig(ttk.Frame):
     def __init__(self,parent,app,other_parent=None):
@@ -185,13 +198,13 @@ class FlightConfig(ttk.Frame):
             return actions
         if index==21:
             return [Action('BK Output POLARIS Message：PVT + SAT（bitmask 0x101）',bytes.fromhex('42 4B 14 1C 26 02 00 0C 55 55 00 01 00 00 00 0F 00 00 01 01'),response='bk_ack')]
-        def cmd(key,**kwargs):return Action(key,bbr_frame(self.frames[key][0]),**kwargs)
+        def cmd(key,**kwargs):return layered_actions(key,self.frames[key][0],**kwargs)
         if index==14:
             return [Action(f'RAM 回读 0x{k:08X}，目标={v}',frame(6,0x8b,b'\0\0\0\0'+struct.pack('<I',k)),response=f'key:{k}:{v}',optional=True) for k,v in [(0x40520001,115200),(0x10740002,0),(0x20910007,1),(0x30210001,100),(0x10110025,1),(0x20910016,10)]]
         extras={15:Action('NAV5 参数查询',frame(6,0x24),response='nav5read',optional=True),16:Action('进入 backup',bytes.fromhex('B5 62 02 41 10 00 00 00 00 00 00 00 00 00 03 00 00 00 04 00 00 00 5A 43'),response='none'),17:Action('唤醒字节',bytes.fromhex('A5 5A 11 10 11 00 01 02 03 04 05 06 07 08 09 10 0A 0B'),response='none',delay=.1),18:Action('UNIQID 查询',frame(0x27,3),response='uniqid',optional=True),19:Action('MON-VER 查询',frame(10,4),response='version',optional=True),20:Action('观察 PVT/SAT 10 秒',response='observe',optional=True)}
         if index in extras:return [extras[index]]
         return {0:[Action('主机串口 38400',response='none',baud=38400,delay=.5)],
-                1:[Action('请求模块端口 → 115200',b'$POLCFGPRT,115200,0\r\n',response='none',delay=.1)],
+                1:layered_actions('配置模块 UART1 → 115200',valset(0x40520001,115200),delay=.3),
                 2:[Action('重开串口',response='none',reopen=True,delay=.05)],
                 3:[Action('主机串口 115200',response='none',baud=115200,delay=.05)],
                 4:[cmd('nmea_off')],5:[] if self.skip_performance.get() else [cmd('poll_performance_status',response='performance',optional=True)],

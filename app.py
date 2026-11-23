@@ -52,7 +52,7 @@ class App(tk.Tk):
         self.last_rx = None
         self.allow_unchecked = tk.BooleanVar(value=False)
         self.port = tk.StringVar()
-        self.baud = tk.StringVar(value='921600')
+        self.baud = tk.StringVar(value='115200')
         self.connection = tk.StringVar(value='未连接')
         self.source = tk.StringVar(value='数据源：无')
         self.status = tk.StringVar(value='选择串口后连接；也可打开演示或回放 NMEA 日志。')

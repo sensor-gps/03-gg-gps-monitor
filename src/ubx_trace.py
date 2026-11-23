@@ -2,7 +2,7 @@ import struct
 import json
 from ubx import frame,decode
 
-KEYS={0x30210001:('RATE_MEAS 测量周期 / ms',2),0x30210002:('RATE_NAV 导航周期',2),0x20910007:('NAV-PVT UART1 输出倍率',1),0x20910016:('NAV-SAT UART1 输出倍率',1)}
+KEYS={0x30210001:('RATE_MEAS 测量周期 / ms',2),0x30210002:('RATE_NAV 导航周期',2),0x20910007:('NAV-PVT UART1 输出倍率',1),0x20910016:('NAV-SAT UART1 输出倍率',1),0x40520001:('UART1 波特率',4)}
 
 def values(payload):
     if len(payload)<4:raise ValueError('配置载荷头不足')
