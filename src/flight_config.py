@@ -219,12 +219,26 @@ class FlightConfig(ttk.Frame):
 
     def start(self,index=None):
         worker=self.app.worker
-        if self.active:return
-        if time.monotonic()<self.quiet_until:messagebox.showinfo('等待迟到应答','上次请求超时或停止后，请等待两秒再执行。');return
-        if not self.app.connected or not worker or worker.stop_event.is_set():messagebox.showinfo('串口未连接','请先在串口页打开实际 COM 端口。');return
-        if worker.flight_owner or not worker.commands.empty():messagebox.showinfo('串口忙','请等待其他发送完成。');return
+        def blocked(message, title='无法开始配置'):
+            self.status.set(message)
+            self.note('未开始：' + message)
+            messagebox.showinfo(title, message)
+        if self.active:
+            blocked('已有配置流程正在执行。')
+            return
+        if time.monotonic()<self.quiet_until:
+            blocked('上次请求刚结束，请等待两秒后再执行。','等待设备应答清理')
+            return
+        if not self.app.connected or not worker or worker.stop_event.is_set():
+            blocked('串口未连接：请先在“1 串口设置”页打开 COM14（或实际设备串口）。','串口未连接')
+            return
+        if worker.flight_owner or not worker.commands.empty():
+            blocked('串口忙：请等待当前发送或配置流程完成。','串口忙')
+            return
         systems=self.app.system_commands
-        if any(p.pending for p in systems.panels) or systems.bk_panel.pending:messagebox.showinfo('等待应答','请先等待系统配置命令完成。');return
+        if any(p.pending for p in systems.panels) or systems.bk_panel.pending:
+            blocked('其他配置命令仍在等待应答，请先等待完成。','等待应答')
+            return
         self.generation+=1
         self.other_mode=index is not None and index>=12 and index not in (21,22,23,24,25)
         self.active=True;worker.flight_owner=True;self.worker=worker;self.report=[];self.performance={};self.started=time.monotonic();self.queue=[];self.single_step=index is not None
