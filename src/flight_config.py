@@ -204,7 +204,11 @@ class FlightConfig(ttk.Frame):
         extras={15:Action('NAV5 参数查询',frame(6,0x24),response='nav5read',optional=True),16:Action('进入 backup',bytes.fromhex('B5 62 02 41 10 00 00 00 00 00 00 00 00 00 03 00 00 00 04 00 00 00 5A 43'),response='none'),17:Action('唤醒字节',bytes.fromhex('A5 5A 11 10 11 00 01 02 03 04 05 06 07 08 09 10 0A 0B'),response='none',delay=.1),18:Action('UNIQID 查询',frame(0x27,3),response='uniqid',optional=True),19:Action('MON-VER 查询',frame(10,4),response='version',optional=True),20:Action('观察 PVT/SAT 10 秒',response='observe',optional=True)}
         if index in extras:return [extras[index]]
         return {0:[Action('主机串口 38400',response='none',baud=38400,delay=.5)],
-                1:layered_actions('配置模块 UART1 → 115200',valset(0x40520001,115200),delay=.3),
+                # Changing the UART baud takes effect immediately after the
+                # BBR ACK. Do not send a RAM copy at the old host speed: the
+                # device has already moved to 115200 and that frame would
+                # time out. The following steps reopen and switch the host.
+                1:[Action('配置模块 UART1 → 115200（BBR）',bbr_frame(valset(0x40520001,115200)),response='ack',delay=.3)],
                 2:[Action('重开串口',response='none',reopen=True,delay=.05)],
                 3:[Action('主机串口 115200',response='none',baud=115200,delay=.05)],
                 4:[cmd('nmea_off')],5:[] if self.skip_performance.get() else [cmd('poll_performance_status',response='performance',optional=True)],
