@@ -16,6 +16,27 @@ def time_frame(stamp,leap=18):
 
 
 class FlightTests(unittest.TestCase):
+    def test_configuration_actions_are_flat_and_dispatch_in_layer_order(self):
+        toggle=SimpleNamespace(get=lambda:False)
+        runner=SimpleNamespace(frames=commands_from_document(),skip_performance=toggle,
+                               cold=SimpleNamespace(get=lambda:True),skip_agnss=toggle)
+        for index in range(27):
+            with self.subTest(index=index):
+                actions=FlightConfig.actions(runner,index)
+                self.assertTrue(all(isinstance(action,Action) for action in actions))
+        for index in (4,6,8,10,11):
+            with self.subTest(dispatch=index):
+                actions=FlightConfig.actions(runner,index)
+                self.assertEqual([a.raw[7] for a in actions],[2,1])
+                worker=SimpleNamespace(stop_event=SimpleNamespace(is_set=lambda:False),commands=queue.Queue())
+                state=SimpleNamespace(active=True,app=SimpleNamespace(connected=True,worker=worker),
+                    worker=worker,queue=actions.copy(),step_results={},serial=0,
+                    note=lambda text:None,confirmation=lambda action:'',later=lambda *args:None)
+                for expected in actions:
+                    FlightConfig.advance(state)
+                    self.assertIs(state.current,expected)
+                    self.assertEqual(worker.commands.get_nowait()['payload'],expected.raw)
+
     def test_disable_rtcm_command_and_ascii_ack(self):
         action=FlightConfig.actions(SimpleNamespace(),25)[0]
         self.assertEqual(action.raw,b'$POLCFGRTCM,0,0,0\r\n')

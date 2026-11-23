@@ -98,13 +98,8 @@ def layered_actions(label, raw, **kwargs):
     """For every UBX setting, write BBR first and RAM second."""
     if len(raw) >= 10 and raw[2:4] == b'\x06\x8a':
         response=kwargs.pop('response','ack')
-        class LayeredActions(list):
-            @property
-            def response(self): return self[0].response
-            @property
-            def raw(self): return self[0].raw
-        return LayeredActions([Action(label + '（BBR）', bbr_frame(raw), response=response, **kwargs),
-                               Action(label + '（RAM）', raw, response='ack', **kwargs)])
+        return [Action(label + '（BBR）', bbr_frame(raw), response=response, **kwargs),
+                Action(label + '（RAM）', raw, response='ack', **kwargs)]
     return [Action(label, raw, **kwargs)]
 
 
@@ -112,6 +107,11 @@ class FlightConfig(ttk.Frame):
     def __init__(self,parent,app,other_parent=None):
         super().__init__(parent,padding=12);self.pack(fill='both',expand=True);self.app=app
         self.frames=commands_from_document();self.active=False;self.current=None;self.report=[];self.serial=0;self.quiet_until=0;self.generation=0
+        # A few actions (for example local AGNSS preparation) are handled
+        # without sending a serial job.  Incoming lines can still arrive
+        # while those actions are current, so keep the transmission state
+        # defined for the whole lifetime of the workflow.
+        self.sent=False
         self.cold=tk.BooleanVar(value=False);self.skip_performance=tk.BooleanVar(value=False);self.skip_agnss=tk.BooleanVar(value=True)
         self.online=tk.StringVar();self.offline=tk.StringVar();self.status=tk.StringVar(value='未执行；使用当前串口。完整流程会从 38400 切换到 115200。')
         extra=other_parent if other_parent is not None else self
@@ -211,9 +211,9 @@ class FlightConfig(ttk.Frame):
                 1:[Action('配置模块 UART1 → 115200（BBR）',bbr_frame(valset(0x40520001,115200)),response='ack',delay=.3)],
                 2:[Action('重开串口',response='none',reopen=True,delay=.05)],
                 3:[Action('主机串口 115200',response='none',baud=115200,delay=.05)],
-                4:[cmd('nmea_off')],5:[] if self.skip_performance.get() else [cmd('poll_performance_status',response='performance',optional=True)],
-                6:[cmd('pvt_on')],7:[cmd('cold_start',response='none',delay=.1)] if self.cold.get() else [],
-                8:[cmd('rate_100ms')],9:[cmd('nav5')],10:[cmd('mga_ack',response='fixed_wait')],11:[cmd('sat_1hz')],
+                4:cmd('nmea_off'),5:[] if self.skip_performance.get() else cmd('poll_performance_status',response='performance',optional=True),
+                6:cmd('pvt_on'),7:cmd('cold_start',response='none',delay=.1) if self.cold.get() else [],
+                8:cmd('rate_100ms'),9:cmd('nav5'),10:cmd('mga_ack',response='fixed_wait'),11:cmd('sat_1hz'),
                 12:[Action('选择本地辅助数据',response='prepare',optional=True)] if not self.skip_agnss.get() else [],
                 13:[Action('读取 RATE_NAV（仅查询，不额外配置）',frame(6,0x8b,b'\x00\x00\x00\x00'+struct.pack('<I',0x30210002)),response='navrate',optional=True),Action('查询 MON-VER',frame(10,4),response='version',optional=True)]}[index]
 
@@ -350,7 +350,7 @@ class FlightConfig(ttk.Frame):
         self.later(int(delay*1000),self.advance)
 
     def receive_ascii(self,line):
-        if not self.active or self.current is None or not self.sent or self.current.response!='ascii_ack':return
+        if not self.active or self.current is None or not getattr(self,'sent',False) or self.current.response!='ascii_ack':return
         response=line.strip().split('*',1)[0]
         if response not in ('$OK','$FAIL'):return
         if '*' in line:
@@ -360,7 +360,7 @@ class FlightConfig(ttk.Frame):
         self.finish('ack' if response=='$OK' else 'rejected',self.current.label+'，明文应答：'+response+'；未进行配置回读')
 
     def receive_bk(self,raw):
-        if not self.active or self.current is None or not self.sent:return
+        if not self.active or self.current is None or not getattr(self,'sent',False):return
         a=self.current
         if a.response!='bk_ack' or len(raw)<8 or raw[:2]!=b'BK':return
         import binascii
@@ -379,7 +379,7 @@ class FlightConfig(ttk.Frame):
         if self.active and self.current is not None and self.current.response=='observe':
             if raw[2]==1 and raw[3] in self.samples:self.samples[raw[3]].append(time.monotonic())
             return
-        if not self.active or self.current is None or not self.sent:return
+        if not self.active or self.current is None or not getattr(self,'sent',False):return
         a=self.current;c,m=raw[2:4];p=raw[6:-2]
         matched_ack=(c,m) in ((5,0),(5,1)) and len(p)==2 and a.raw and p==a.raw[2:4]
         expected={'performance':(6,0x8b),'navrate':(6,0x8b),'nav5read':(6,0x24),'uniqid':(0x27,3),'version':(10,4),'mga':(0x13,0x60)}.get(a.response)
